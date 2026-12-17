@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Re-creates everything from scratch and records all evidence for the report (one consistent run).
-source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR"
+source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR" || exit
 S=scripts; E=evidence; mkdir -p $E/screens
 clean() { sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/\r//g' | sed -E "s#C:\\\\Users\\\\[A-Za-z0-9._-]+#C:\\\\Users\\\\student#g; s#/c/Users/[A-Za-z0-9._-]+#/home/student#g; s#$(id -un 2>/dev/null || echo __none__)#student#g"; }
 bash $S/teardown.sh >/dev/null 2>&1 || true

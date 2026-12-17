@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Captures REAL command output into evidence/*.txt for the report (ANSI stripped, OS user name masked).
 # Requires a running cluster (./scripts/run-all.sh). Safe to re-run; scaling/pod deletions are reverted.
-source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR"
+source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR" || exit
 OUT="$LAB_DIR/evidence"; mkdir -p "$OUT"
 clean() { sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/\r//g' | sed -E "s#C:\\\\Users\\\\[A-Za-z0-9._-]+#C:\\\\Users\\\\student#g; s#/c/Users/[A-Za-z0-9._-]+#/home/student#g; s#$(id -un 2>/dev/null || echo __none__)#student#g"; }
 ev() { # ev <file> <cmd>...   (each cmd is a shell string, shown with a '$ ' prompt)

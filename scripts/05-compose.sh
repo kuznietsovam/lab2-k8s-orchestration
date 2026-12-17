@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage 2 (item 2 / medium #2): run the multi-service app locally with docker compose (no Kubernetes).
 source "$(dirname "$0")/lib.sh"
-cd "$LAB_DIR"
+cd "$LAB_DIR" || exit
 step "docker compose up (build + run 4 services)"
 cmd docker compose up -d --build
 retry 60 curl -fsS http://127.0.0.1:18080/healthz || fail "frontend did not start"

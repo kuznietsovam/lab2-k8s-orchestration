@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Item "вивести інформацію": all pods, running pods, running containers, deployments, replicasets, resources.
-source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR"
+source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR" || exit
 step "Nodes";                       cmd kubectl get nodes -o wide
 step "ALL pods (all namespaces)";   cmd kubectl get pods -A -o wide
 step "RUNNING pods only";           cmd kubectl get pods -A --field-selector=status.phase=Running

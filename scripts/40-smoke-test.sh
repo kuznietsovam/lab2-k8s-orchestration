@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies behaviour, not just "pods are Running". Exits non-zero on the first failed check.
-source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR"
+source "$(dirname "$0")/lib.sh"; cd "$LAB_DIR" || exit
 H() { curl -fsS --max-time 10 -H "Host: $1" "http://127.0.0.1:$INGRESS_PORT$2"; }
 check() { local name=$1; shift; if "$@"; then ok "$name"; else fail "$name"; fi; }
 
@@ -19,7 +19,7 @@ step "HIGH: Deployments in different Pods"
 check "ingress notes.localhost"                  retry 60 H notes.localhost /api/ready
 check "NodePort  :$NODEPORT"                     retry 60 curl -fsS "http://127.0.0.1:$NODEPORT/api/ready"
 check "LoadBalancer :$LB_PORT"                   retry 60 curl -fsS "http://127.0.0.1:$LB_PORT/api/ready"
-pods=$(for i in $(seq 1 30); do H notes.localhost /api/info | python3 -c 'import sys,json;print(json.load(sys.stdin)["pod"])' 2>/dev/null || python -c 'import sys,json;print(json.load(sys.stdin)["pod"])'; done | sort -u | wc -l)
+pods=$(for _ in $(seq 1 30); do H notes.localhost /api/info | python3 -c 'import sys,json;print(json.load(sys.stdin)["pod"])' 2>/dev/null || python -c 'import sys,json;print(json.load(sys.stdin)["pod"])'; done | sort -u | wc -l)
 check "Service load-balances over >=2 backend Pods (saw $pods)" test "$pods" -ge 2
 check "frontend runs >=2 replicas"               test "$(kubectl -n notes get deploy frontend -o jsonpath='{.status.readyReplicas}')" -ge 2
 sleep 3

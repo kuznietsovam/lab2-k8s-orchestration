@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create (idempotently) the k3d cluster, write ITS OWN kubeconfig, import local images.
 source "$(dirname "$0")/lib.sh"
-cd "$LAB_DIR"
+cd "$LAB_DIR" || exit
 mkdir -p "$(dirname "$KUBECONFIG")"
 step "Build images"
 for d in backend frontend logtail; do

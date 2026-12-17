@@ -12,6 +12,8 @@ if command -v cygpath >/dev/null 2>&1; then KUBECONFIG="$(cygpath -m "$KUBECONFI
 INGRESS_PORT="${INGRESS_PORT:-8088}"
 LB_PORT="${LB_PORT:-8081}"
 NODEPORT="${NODEPORT:-30080}"
+# Used by scripts/10-cluster.sh after sourcing this file.
+# shellcheck disable=SC2034
 IMAGES=(lab2/notes-backend:1.0 lab2/notes-frontend:1.0 lab2/notes-logtail:1.0)
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
