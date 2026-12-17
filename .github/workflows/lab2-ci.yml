@@ -70,8 +70,8 @@ jobs:
         with:
           name: lab2-logs
           path: |
-            lab2-k8s-orchestration/run-all.log
-            lab2-k8s-orchestration/info.log
+            run-all.log
+            info.log
 
       - name: Teardown
         if: always()
