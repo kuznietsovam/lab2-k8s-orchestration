@@ -5,9 +5,9 @@ name: lab2-k8s-orchestration
 # and runs the smoke tests. On main the verified images are published to GHCR (delivery).
 on:
   push:
-    paths: ["lab2-k8s-orchestration/**", ".github/workflows/lab2-ci.yml"]
+    paths: ["**", ".github/workflows/lab2-ci.yml"]
   pull_request:
-    paths: ["lab2-k8s-orchestration/**", ".github/workflows/lab2-ci.yml"]
+    paths: ["**", ".github/workflows/lab2-ci.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,6 @@ env:
 
 defaults:
   run:
-    working-directory: lab2-k8s-orchestration
     shell: bash
 
 jobs:
