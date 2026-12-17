@@ -1,0 +1,38 @@
+$ kubectl -n notes scale deployment frontend --replicas=4
+deployment.apps/frontend scaled
+
+$ kubectl -n notes rollout status deploy/frontend --timeout=120s
+Waiting for deployment "frontend" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "frontend" rollout to finish: 3 of 4 updated replicas are available...
+deployment "frontend" successfully rolled out
+
+$ kubectl -n notes get deploy,rs -l app=frontend
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/frontend   4/4     4            4           45s
+
+NAME                                  DESIRED   CURRENT   READY   AGE
+replicaset.apps/frontend-7dd4647fd7   4         4         4       45s
+
+$ kubectl -n notes get pods -l app=frontend -o wide | cut -c1-120
+NAME                        READY   STATUS    RESTARTS   AGE   IP           NODE                NOMINATED NODE   READINE
+frontend-7dd4647fd7-4gsn5   1/1     Running   0          45s   10.42.2.6    k3d-lab2-server-0   <none>           <none>
+frontend-7dd4647fd7-k8bcx   1/1     Running   0          2s    10.42.0.13   k3d-lab2-agent-0    <none>           <none>
+frontend-7dd4647fd7-qzq4h   1/1     Running   0          45s   10.42.1.4    k3d-lab2-agent-1    <none>           <none>
+frontend-7dd4647fd7-zr2zc   1/1     Running   0          2s    10.42.1.6    k3d-lab2-agent-1    <none>           <none>
+
+$ kubectl -n notes delete $(kubectl -n notes get pod -l app=backend -o name | head -1)
+pod "backend-7997b6c96c-bq44s" deleted
+
+$ kubectl -n notes rollout status deploy/backend --timeout=120s; kubectl -n notes get pods -l app=backend
+Waiting for deployment "backend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "backend" successfully rolled out
+NAME                       READY   STATUS    RESTARTS   AGE
+backend-7997b6c96c-2qdv4   1/1     Running   0          3s
+backend-7997b6c96c-gn4kf   1/1     Running   0          49s
+
+$ kubectl -n notes scale deployment frontend --replicas=2
+deployment.apps/frontend scaled
+
+$ kubectl -n notes rollout status deploy/frontend --timeout=120s
+deployment "frontend" successfully rolled out
+

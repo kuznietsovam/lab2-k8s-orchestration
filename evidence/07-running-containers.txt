@@ -1,0 +1,32 @@
+$ kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{range .status.containerStatuses[?(@.state.running)]}{"    running container: "}{.name}{"  ("}{.image}{")\n"}{end}{end}' | grep -vE 'kube-system'
+    running container: coredns  (docker.io/rancher/mirrored-coredns-coredns:1.14.3)
+    running container: local-path-provisioner  (docker.io/rancher/local-path-provisioner:v0.0.36)
+    running container: metrics-server  (docker.io/rancher/mirrored-metrics-server:v0.8.1)
+    running container: lb-tcp-8081  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-8081  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-8081  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-443  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-80  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-443  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-80  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-443  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: lb-tcp-80  (docker.io/rancher/klipper-lb:v0.4.17)
+    running container: traefik  (docker.io/rancher/mirrored-library-traefik:3.6.13)
+notes-pod/notes
+    running container: backend  (docker.io/lab2/notes-backend:1.0)
+    running container: frontend  (docker.io/lab2/notes-frontend:1.0)
+    running container: log-collector  (docker.io/lab2/notes-logtail:1.0)
+    running container: redis  (docker.io/library/redis:7-alpine)
+notes/backend-7997b6c96c-bq44s
+    running container: backend  (docker.io/lab2/notes-backend:1.0)
+notes/backend-7997b6c96c-gn4kf
+    running container: backend  (docker.io/lab2/notes-backend:1.0)
+notes/frontend-7dd4647fd7-4gsn5
+    running container: frontend  (docker.io/lab2/notes-frontend:1.0)
+notes/frontend-7dd4647fd7-qzq4h
+    running container: frontend  (docker.io/lab2/notes-frontend:1.0)
+notes/logviewer-877c7747d-sgsdx
+    running container: logviewer  (docker.io/lab2/notes-logtail:1.0)
+notes/redis-5bd65ff57c-4jjbz
+    running container: redis  (docker.io/library/redis:7-alpine)
+

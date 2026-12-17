@@ -1,0 +1,25 @@
+# k3d cluster for Lab 2: 1 server + 2 agents (a real multi-node k3s cluster in Docker)
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: lab2
+servers: 1
+agents: 2
+kubeAPI:
+  host: "127.0.0.1"
+  hostPort: "6552"            # unique port, does not clash with other clusters
+ports:
+  - port: 8088:80             # Traefik Ingress  (http://*.localhost:8088)
+    nodeFilters: [loadbalancer]
+  - port: 8081:8081           # Service type=LoadBalancer (k3s ServiceLB)
+    nodeFilters: [loadbalancer]
+  - port: 30080:30080         # Service type=NodePort
+    nodeFilters: [server:0]
+options:
+  k3s:
+    nodeLabels:
+      - label: lab2/storage=local      # node that owns the hostPath directories
+        nodeFilters: [agent:0]
+  kubeconfig:
+    updateDefaultKubeconfig: false     # never touch ~/.kube/config
+    switchCurrentContext: false

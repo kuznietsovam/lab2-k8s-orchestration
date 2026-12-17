@@ -1,0 +1,60 @@
+# ---------------------------------------------------------------------------
+# HIGH LEVEL (base): namespace, Secret, ConfigMap, PersistentVolume + PVC
+# ---------------------------------------------------------------------------
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: notes
+  labels: {lab: "2", stage: high}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: redis-credentials
+  namespace: notes
+type: Opaque
+stringData:                    # demo value for the lab, not a real credential
+  REDIS_PASSWORD: lab2-redis-demo
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notes-config
+  namespace: notes
+data:
+  APP_TITLE: "Notes — Deployments + Services"
+  APP_VERSION: "1.0.0"
+  REDIS_HOST: "redis"          # ClusterIP Service name (cluster DNS)
+  REDIS_PORT: "6379"
+---
+# PersistentVolume of type hostPath: a directory on one node.
+# nodeAffinity pins consumers to the node that really owns the directory.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: redis-data-pv
+  labels: {lab: "2"}
+spec:
+  capacity: {storage: 1Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: lab2-hostpath
+  hostPath:
+    path: /var/lab2/redis
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - {key: lab2/storage, operator: In, values: ["local"]}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-data
+  namespace: notes
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: lab2-hostpath
+  resources: {requests: {storage: 1Gi}}
+  volumeName: redis-data-pv

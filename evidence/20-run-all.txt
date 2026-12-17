@@ -1,0 +1,349 @@
+$ ./scripts/run-all.sh
+
+==> Container manager: Docker
+$ docker --version
+Docker version 29.9.2, build a82e528
+$ docker info --format server={{.ServerVersion}} os={{.OperatingSystem}} cpus={{.NCPU}} mem={{.MemTotal}}
+server=29.9.2 os=Docker Desktop cpus=24 mem=16290836480
+
+==> Docker access for the CURRENT (non-root) user
+(no /var/run/docker.sock: Docker Desktop talks through a named pipe/context)
+$ docker context show
+desktop-linux
+[ OK ] docker works without sudo
+
+==> Orchestrator tooling
+$ kubectl version --client
+Client Version: v1.31.1
+Kustomize Version: v5.4.2
+$ k3d version
+k3d version v5.9.0
+k3s version v1.35.5-k3s1 (default)
+
+==> Build images
+$ docker build -q -t lab2/notes-backend:1.0 app/backend
+sha256:cce3c19b2bb646d988b7938d6acbebb8eb07e9c66bf5fcf2769fe7e942b50623
+$ docker build -q -t lab2/notes-frontend:1.0 app/frontend
+sha256:e8de93495427ce43d7532b53a526ab280ce906ed149e89e9f35b97fdcf6e4353
+$ docker build -q -t lab2/notes-logtail:1.0 app/logtail
+sha256:63310b2edca96decb736bcc53fba97d92da8f0c325bf4bcf344c25b0896a5700
+
+==> k3d cluster 'lab2'
+$ k3d cluster create --config k8s/00-common/k3d-lab2.yaml --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait --timeout 300s
+INFO[0000] Using config file k8s/00-common/k3d-lab2.yaml (k3d.io/v1alpha5#simple) 
+INFO[0000] portmapping '8088:80' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] portmapping '8081:8081' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] Prep: Network                                
+INFO[0000] Created network 'k3d-lab2'                   
+INFO[0000] Created image volume k3d-lab2-images         
+INFO[0000] Starting new tools node...                   
+INFO[0000] Starting node 'k3d-lab2-tools'               
+INFO[0001] Creating node 'k3d-lab2-server-0'            
+INFO[0001] Creating node 'k3d-lab2-agent-0'             
+INFO[0001] Creating node 'k3d-lab2-agent-1'             
+INFO[0001] Creating LoadBalancer 'k3d-lab2-serverlb'    
+INFO[0001] Using the k3d-tools node to gather environment information 
+INFO[0001] Starting new tools node...                   
+INFO[0001] Starting node 'k3d-lab2-tools'               
+INFO[0002] Starting cluster 'lab2'                      
+INFO[0002] Starting servers...                          
+INFO[0003] Starting node 'k3d-lab2-server-0'            
+INFO[0008] Starting agents...                           
+INFO[0008] Starting node 'k3d-lab2-agent-0'             
+INFO[0008] Starting node 'k3d-lab2-agent-1'             
+INFO[0011] Starting helpers...                          
+INFO[0011] Starting node 'k3d-lab2-serverlb'            
+INFO[0017] Injecting records for hostAliases (incl. host.k3d.internal) and for 5 network members into CoreDNS configmap... 
+INFO[0019] Cluster 'lab2' created successfully!         
+INFO[0019] You can now use it like this:                
+$env:KUBECONFIG=(C:\Users\student\scoop\apps\k3d\current\k3d.exe kubeconfig write lab2)
+kubectl cluster-info
+$ kubectl get nodes -o wide
+NAME                STATUS   ROLES           AGE   VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE           KERNEL-VERSION                     CONTAINER-RUNTIME
+k3d-lab2-agent-0    Ready    <none>          9s    v1.35.5+k3s1   172.22.0.5    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+k3d-lab2-agent-1    Ready    <none>          9s    v1.35.5+k3s1   172.22.0.4    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+k3d-lab2-server-0   Ready    control-plane   12s   v1.35.5+k3s1   172.22.0.3    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+
+==> Wait until all nodes are Ready
+$ kubectl wait --for=condition=Ready node --all --timeout=180s
+node/k3d-lab2-agent-0 condition met
+node/k3d-lab2-agent-1 condition met
+node/k3d-lab2-server-0 condition met
+
+==> Import images into the cluster nodes
+$ k3d image import -c lab2 lab2/notes-backend:1.0 lab2/notes-frontend:1.0 lab2/notes-logtail:1.0
+INFO[0000] Importing image(s) into cluster 'lab2'       
+INFO[0000] Saving 3 image(s) from runtime...            
+INFO[0003] Importing images into nodes...               
+INFO[0003] Importing images from tarball '/k3d/images/k3d-lab2-images-20261212221429.tar' into node 'k3d-lab2-agent-1'... 
+INFO[0003] Importing images from tarball '/k3d/images/k3d-lab2-images-20261212221429.tar' into node 'k3d-lab2-server-0'... 
+INFO[0003] Importing images from tarball '/k3d/images/k3d-lab2-images-20261212221429.tar' into node 'k3d-lab2-agent-0'... 
+INFO[0011] Removing the tarball(s) from image volume... 
+INFO[0012] Removing k3d-tools node...                   
+INFO[0012] Successfully imported image(s)               
+INFO[0012] Successfully imported 3 image(s) into 1 cluster(s) 
+
+==> Wait for bundled components: Traefik (Ingress) and metrics-server
+[ OK ] cluster is ready
+
+==> kubectl apply: single Pod (redis + backend + frontend + log-collector, emptyDir)
+$ kubectl apply -f k8s/10-single-pod/notes-pod.yaml
+namespace/notes-pod created
+secret/redis-credentials created
+configmap/notes-config created
+pod/notes created
+service/notes created
+ingress.networking.k8s.io/notes created
+$ kubectl -n notes-pod wait --for=condition=Ready pod/notes --timeout=180s
+pod/notes condition met
+$ kubectl -n notes-pod get pod notes -o wide
+NAME    READY   STATUS    RESTARTS   AGE   IP          NODE               NOMINATED NODE   READINESS GATES
+notes   4/4     Running   0          7s    10.42.0.5   k3d-lab2-agent-0   <none>           <none>
+
+==> kubectl apply: base (Namespace, Secret, ConfigMap, PV, PVC)
+$ kubectl apply -f k8s/20-multi-deploy/00-base.yaml
+namespace/notes created
+secret/redis-credentials created
+configmap/notes-config created
+persistentvolume/redis-data-pv created
+persistentvolumeclaim/redis-data created
+
+==> kubectl apply: workloads (4 Deployments)
+$ kubectl apply -f k8s/20-multi-deploy/10-workloads.yaml
+deployment.apps/redis created
+deployment.apps/backend created
+deployment.apps/logviewer created
+deployment.apps/frontend created
+
+==> kubectl apply: services + ingress
+$ kubectl apply -f k8s/20-multi-deploy/20-services.yaml
+service/backend created
+service/redis created
+service/logviewer created
+service/frontend created
+service/frontend-nodeport created
+service/frontend-lb created
+ingress.networking.k8s.io/notes created
+$ kubectl -n notes rollout status deploy/redis --timeout=180s
+Waiting for deployment "redis" rollout to finish: 0 of 1 updated replicas are available...
+deployment "redis" successfully rolled out
+$ kubectl -n notes rollout status deploy/backend --timeout=180s
+Waiting for deployment "backend" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "backend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "backend" successfully rolled out
+$ kubectl -n notes rollout status deploy/logviewer --timeout=180s
+Waiting for deployment "logviewer" rollout to finish: 0 of 1 updated replicas are available...
+deployment "logviewer" successfully rolled out
+$ kubectl -n notes rollout status deploy/frontend --timeout=180s
+deployment "frontend" successfully rolled out
+
+==> MEDIUM: single Pod with emptyDir
+[ OK ] ingress pod.localhost -> frontend -> backend -> redis
+[ OK ] note stored in Redis (same Pod)
+[ OK ] log-collector container prints backend log via emptyDir
+[ OK ] collector HTTP view shows the same log
+[ OK ] collector mount is read-only
+
+==> HIGH: Deployments in different Pods
+[ OK ] ingress notes.localhost
+[ OK ] NodePort  :30080
+[ OK ] LoadBalancer :8081
+[ OK ] Service load-balances over >=2 backend Pods (saw 2)
+[ OK ] frontend runs >=2 replicas
+[ OK ] hostPath: logviewer (other Pod) sees logs written by backend Pods
+/var/lab2/logs/access.log
+[ OK ] hostPath dir exists on the node
+
+==> HIGH: PV/PVC persistence of Redis (data survives Pod deletion)
+[ OK ] note still there after redis Pod was recreated
+[ OK ] PVC is Bound
+[ OK ] Secret is used (Redis rejects empty password)
+[ OK ] ALL SMOKE TESTS PASSED
+
+==> Nodes
+$ kubectl get nodes -o wide
+NAME                STATUS   ROLES           AGE   VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE           KERNEL-VERSION                     CONTAINER-RUNTIME
+k3d-lab2-agent-0    Ready    <none>          71s   v1.35.5+k3s1   172.22.0.5    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+k3d-lab2-agent-1    Ready    <none>          71s   v1.35.5+k3s1   172.22.0.4    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+k3d-lab2-server-0   Ready    control-plane   74s   v1.35.5+k3s1   172.22.0.3    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+
+==> ALL pods (all namespaces)
+$ kubectl get pods -A -o wide
+NAMESPACE     NAME                                      READY   STATUS      RESTARTS   AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+kube-system   coredns-8db54c48d-rcnn9                   1/1     Running     0          69s   10.42.0.3    k3d-lab2-agent-0    <none>           <none>
+kube-system   helm-install-traefik-crd-888b8            0/1     Completed   0          67s   10.42.2.2    k3d-lab2-server-0   <none>           <none>
+kube-system   helm-install-traefik-gvj4x                0/1     Completed   1          67s   10.42.2.3    k3d-lab2-server-0   <none>           <none>
+kube-system   local-path-provisioner-5d9d9885bc-pxr82   1/1     Running     0          69s   10.42.1.2    k3d-lab2-agent-1    <none>           <none>
+kube-system   metrics-server-786d997795-2tn27           1/1     Running     0          69s   10.42.0.2    k3d-lab2-agent-0    <none>           <none>
+kube-system   svclb-frontend-lb-6e8dddd5-5m5pb          1/1     Running     0          22s   10.42.0.10   k3d-lab2-agent-0    <none>           <none>
+kube-system   svclb-frontend-lb-6e8dddd5-5tshn          1/1     Running     0          22s   10.42.2.7    k3d-lab2-server-0   <none>           <none>
+kube-system   svclb-frontend-lb-6e8dddd5-v78zq          1/1     Running     0          22s   10.42.1.5    k3d-lab2-agent-1    <none>           <none>
+kube-system   svclb-traefik-09cadd79-2c6kw              2/2     Running     0          52s   10.42.0.4    k3d-lab2-agent-0    <none>           <none>
+kube-system   svclb-traefik-09cadd79-4vmf6              2/2     Running     0          52s   10.42.2.4    k3d-lab2-server-0   <none>           <none>
+kube-system   svclb-traefik-09cadd79-jnp9h              2/2     Running     0          52s   10.42.1.3    k3d-lab2-agent-1    <none>           <none>
+kube-system   traefik-9bcdbbd9-pkplx                    1/1     Running     0          52s   10.42.2.5    k3d-lab2-server-0   <none>           <none>
+notes-pod     notes                                     4/4     Running     0          31s   10.42.0.5    k3d-lab2-agent-0    <none>           <none>
+notes         backend-7997b6c96c-bq44s                  1/1     Running     0          22s   10.42.0.7    k3d-lab2-agent-0    <none>           <none>
+notes         backend-7997b6c96c-gn4kf                  1/1     Running     0          22s   10.42.0.8    k3d-lab2-agent-0    <none>           <none>
+notes         frontend-7dd4647fd7-4gsn5                 1/1     Running     0          22s   10.42.2.6    k3d-lab2-server-0   <none>           <none>
+notes         frontend-7dd4647fd7-qzq4h                 1/1     Running     0          22s   10.42.1.4    k3d-lab2-agent-1    <none>           <none>
+notes         logviewer-877c7747d-sgsdx                 1/1     Running     0          22s   10.42.0.9    k3d-lab2-agent-0    <none>           <none>
+notes         redis-5bd65ff57c-4jjbz                    1/1     Running     0          5s    10.42.0.11   k3d-lab2-agent-0    <none>           <none>
+
+==> RUNNING pods only
+$ kubectl get pods -A --field-selector=status.phase=Running
+NAMESPACE     NAME                                      READY   STATUS    RESTARTS   AGE
+kube-system   coredns-8db54c48d-rcnn9                   1/1     Running   0          69s
+kube-system   local-path-provisioner-5d9d9885bc-pxr82   1/1     Running   0          69s
+kube-system   metrics-server-786d997795-2tn27           1/1     Running   0          69s
+kube-system   svclb-frontend-lb-6e8dddd5-5m5pb          1/1     Running   0          22s
+kube-system   svclb-frontend-lb-6e8dddd5-5tshn          1/1     Running   0          22s
+kube-system   svclb-frontend-lb-6e8dddd5-v78zq          1/1     Running   0          22s
+kube-system   svclb-traefik-09cadd79-2c6kw              2/2     Running   0          52s
+kube-system   svclb-traefik-09cadd79-4vmf6              2/2     Running   0          52s
+kube-system   svclb-traefik-09cadd79-jnp9h              2/2     Running   0          52s
+kube-system   traefik-9bcdbbd9-pkplx                    1/1     Running   0          52s
+notes-pod     notes                                     4/4     Running   0          31s
+notes         backend-7997b6c96c-bq44s                  1/1     Running   0          22s
+notes         backend-7997b6c96c-gn4kf                  1/1     Running   0          22s
+notes         frontend-7dd4647fd7-4gsn5                 1/1     Running   0          22s
+notes         frontend-7dd4647fd7-qzq4h                 1/1     Running   0          22s
+notes         logviewer-877c7747d-sgsdx                 1/1     Running   0          22s
+notes         redis-5bd65ff57c-4jjbz                    1/1     Running   0          5s
+
+==> RUNNING containers (per pod)
+$ kubectl get pods -A -o jsonpath={range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{range .status.containerStatuses[?(@.state.running)]}{"    container: "}{.name}{"  image: "}{.image}{"\n"}{end}{end}
+kube-system/coredns-8db54c48d-rcnn9
+    container: coredns  image: docker.io/rancher/mirrored-coredns-coredns:1.14.3
+kube-system/helm-install-traefik-crd-888b8
+kube-system/helm-install-traefik-gvj4x
+kube-system/local-path-provisioner-5d9d9885bc-pxr82
+    container: local-path-provisioner  image: docker.io/rancher/local-path-provisioner:v0.0.36
+kube-system/metrics-server-786d997795-2tn27
+    container: metrics-server  image: docker.io/rancher/mirrored-metrics-server:v0.8.1
+kube-system/svclb-frontend-lb-6e8dddd5-5m5pb
+    container: lb-tcp-8081  image: docker.io/rancher/klipper-lb:v0.4.17
+kube-system/svclb-frontend-lb-6e8dddd5-5tshn
+    container: lb-tcp-8081  image: docker.io/rancher/klipper-lb:v0.4.17
+kube-system/svclb-frontend-lb-6e8dddd5-v78zq
+    container: lb-tcp-8081  image: docker.io/rancher/klipper-lb:v0.4.17
+kube-system/svclb-traefik-09cadd79-2c6kw
+    container: lb-tcp-443  image: docker.io/rancher/klipper-lb:v0.4.17
+    container: lb-tcp-80  image: docker.io/rancher/klipper-lb:v0.4.17
+kube-system/svclb-traefik-09cadd79-4vmf6
+    container: lb-tcp-443  image: docker.io/rancher/klipper-lb:v0.4.17
+    container: lb-tcp-80  image: docker.io/rancher/klipper-lb:v0.4.17
+kube-system/svclb-traefik-09cadd79-jnp9h
+    container: lb-tcp-443  image: docker.io/rancher/klipper-lb:v0.4.17
+    container: lb-tcp-80  image: docker.io/rancher/klipper-lb:v0.4.17
+kube-system/traefik-9bcdbbd9-pkplx
+    container: traefik  image: docker.io/rancher/mirrored-library-traefik:3.6.13
+notes-pod/notes
+    container: backend  image: docker.io/lab2/notes-backend:1.0
+    container: frontend  image: docker.io/lab2/notes-frontend:1.0
+    container: log-collector  image: docker.io/lab2/notes-logtail:1.0
+    container: redis  image: docker.io/library/redis:7-alpine
+notes/backend-7997b6c96c-bq44s
+    container: backend  image: docker.io/lab2/notes-backend:1.0
+notes/backend-7997b6c96c-gn4kf
+    container: backend  image: docker.io/lab2/notes-backend:1.0
+notes/frontend-7dd4647fd7-4gsn5
+    container: frontend  image: docker.io/lab2/notes-frontend:1.0
+notes/frontend-7dd4647fd7-qzq4h
+    container: frontend  image: docker.io/lab2/notes-frontend:1.0
+notes/logviewer-877c7747d-sgsdx
+    container: logviewer  image: docker.io/lab2/notes-logtail:1.0
+notes/redis-5bd65ff57c-4jjbz
+    container: redis  image: docker.io/library/redis:7-alpine
+
+==> Deployments
+$ kubectl get deployments -A -o wide
+NAMESPACE     NAME                     READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS               IMAGES                                    SELECTOR
+kube-system   coredns                  1/1     1            1           73s   coredns                  rancher/mirrored-coredns-coredns:1.14.3   k8s-app=kube-dns
+kube-system   local-path-provisioner   1/1     1            1           72s   local-path-provisioner   rancher/local-path-provisioner:v0.0.36    app=local-path-provisioner
+kube-system   metrics-server           1/1     1            1           71s   metrics-server           rancher/mirrored-metrics-server:v0.8.1    k8s-app=metrics-server
+kube-system   traefik                  1/1     1            1           53s   traefik                  rancher/mirrored-library-traefik:3.6.13   app.kubernetes.io/instance=traefik-kube-system,app.kubernetes.io/name=traefik
+notes         backend                  2/2     2            2           23s   backend                  lab2/notes-backend:1.0                    app=backend
+notes         frontend                 2/2     2            2           23s   frontend                 lab2/notes-frontend:1.0                   app=frontend
+notes         logviewer                1/1     1            1           23s   logviewer                lab2/notes-logtail:1.0                    app=logviewer
+notes         redis                    1/1     1            1           24s   redis                    redis:7-alpine                            app=redis
+
+==> ReplicaSets
+$ kubectl get replicasets -n notes -o wide
+NAME                  DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                    SELECTOR
+backend-7997b6c96c    2         2         2       23s   backend      lab2/notes-backend:1.0    app=backend,pod-template-hash=7997b6c96c
+frontend-7dd4647fd7   2         2         2       23s   frontend     lab2/notes-frontend:1.0   app=frontend,pod-template-hash=7dd4647fd7
+logviewer-877c7747d   1         1         1       23s   logviewer    lab2/notes-logtail:1.0    app=logviewer,pod-template-hash=877c7747d
+redis-5bd65ff57c      1         1         1       24s   redis        redis:7-alpine            app=redis,pod-template-hash=5bd65ff57c
+
+==> Services (ClusterIP / NodePort / LoadBalancer)
+$ kubectl get svc -A
+NAMESPACE     NAME                TYPE           CLUSTER-IP      EXTERNAL-IP                        PORT(S)                      AGE
+default       kubernetes          ClusterIP      10.43.0.1       <none>                             443/TCP                      77s
+kube-system   kube-dns            ClusterIP      10.43.0.10      <none>                             53/UDP,53/TCP,9153/TCP       73s
+kube-system   metrics-server      ClusterIP      10.43.117.16    <none>                             443/TCP                      71s
+kube-system   traefik             LoadBalancer   10.43.212.109   172.22.0.3,172.22.0.4,172.22.0.5   80:30949/TCP,443:32001/TCP   53s
+notes-pod     notes               ClusterIP      10.43.91.132    <none>                             80/TCP,8080/TCP              32s
+notes         backend             ClusterIP      10.43.34.107    <none>                             5000/TCP                     23s
+notes         frontend            ClusterIP      10.43.102.109   <none>                             80/TCP                       23s
+notes         frontend-lb         LoadBalancer   10.43.134.175   172.22.0.3,172.22.0.4,172.22.0.5   8081:32684/TCP               23s
+notes         frontend-nodeport   NodePort       10.43.40.91     <none>                             80:30080/TCP                 23s
+notes         logviewer           ClusterIP      10.43.151.145   <none>                             8080/TCP                     23s
+notes         redis               ClusterIP      10.43.240.18    <none>                             6379/TCP                     23s
+
+==> Ingress
+$ kubectl get ingress -A
+NAMESPACE   NAME    CLASS     HOSTS                              ADDRESS                            PORTS   AGE
+notes-pod   notes   traefik   pod.localhost,pod-logs.localhost   172.22.0.3,172.22.0.4,172.22.0.5   80      32s
+notes       notes   traefik   notes.localhost,logs.localhost     172.22.0.3,172.22.0.4,172.22.0.5   80      23s
+
+==> PersistentVolume / PVC
+$ kubectl get pv,pvc -A
+NAME                             CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM              STORAGECLASS    VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/redis-data-pv   1Gi        RWO            Retain           Bound    notes/redis-data   lab2-hostpath   <unset>                          25s
+
+NAMESPACE   NAME                               STATUS   VOLUME          CAPACITY   ACCESS MODES   STORAGECLASS    VOLUMEATTRIBUTESCLASS   AGE
+notes       persistentvolumeclaim/redis-data   Bound    redis-data-pv   1Gi        RWO            lab2-hostpath   <unset>                 24s
+
+==> ConfigMap and Secret (values hidden)
+$ kubectl -n notes get configmap,secret
+NAME                         DATA   AGE
+configmap/kube-root-ca.crt   1      26s
+configmap/notes-config       4      26s
+
+NAME                       TYPE     DATA   AGE
+secret/redis-credentials   Opaque   1      26s
+
+==> Resource usage: nodes
+$ kubectl top nodes
+NAME                CPU(cores)   CPU%   MEMORY(bytes)   MEMORY%   
+k3d-lab2-agent-0    363m         1%     487Mi           3%        
+k3d-lab2-agent-1    142m         0%     220Mi           1%        
+k3d-lab2-server-0   399m         1%     672Mi           4%        
+
+==> Resource usage: pods and containers
+NAMESPACE     POD                                       NAME                     CPU(cores)   MEMORY(bytes)   
+notes         backend-7997b6c96c-bq44s                  backend                  31m          57Mi            
+notes         backend-7997b6c96c-gn4kf                  backend                  32m          57Mi            
+notes         frontend-7dd4647fd7-4gsn5                 frontend                 7m           17Mi            
+notes         frontend-7dd4647fd7-qzq4h                 frontend                 8m           17Mi            
+notes         logviewer-877c7747d-sgsdx                 logviewer                14m          14Mi            
+notes-pod     notes                                     backend                  40m          57Mi            
+notes-pod     notes                                     frontend                 1m           17Mi            
+notes-pod     notes                                     log-collector            16m          14Mi            
+notes-pod     notes                                     redis                    5m           3Mi             
+
+==> Requests/limits declared in the Deployments
+$ kubectl -n notes get pods -o custom-columns=POD:.metadata.name,CPU_REQ:.spec.containers[*].resources.requests.cpu,MEM_REQ:.spec.containers[*].resources.requests.memory,CPU_LIM:.spec.containers[*].resources.limits.cpu,MEM_LIM:.spec.containers[*].resources.limits.memory
+POD                         CPU_REQ   MEM_REQ   CPU_LIM   MEM_LIM
+backend-7997b6c96c-bq44s    50m       64Mi      300m      128Mi
+backend-7997b6c96c-gn4kf    50m       64Mi      300m      128Mi
+frontend-7dd4647fd7-4gsn5   10m       8Mi       100m      32Mi
+frontend-7dd4647fd7-qzq4h   10m       8Mi       100m      32Mi
+logviewer-877c7747d-sgsdx   10m       16Mi      100m      48Mi
+redis-5bd65ff57c-4jjbz      20m       16Mi      200m      64Mi
+
+==> DONE
+UI:  http://notes.localhost:8088  |  http://pod.localhost:8088  |  http://logs.localhost:8088/logs
+     NodePort http://127.0.0.1:30080  |  LoadBalancer http://127.0.0.1:8081
+kubeconfig: export KUBECONFIG=C:/Users/student/Miroslava/lab2-k8s-orchestration/.kube/lab2.yaml

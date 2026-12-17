@@ -1,0 +1,24 @@
+$ k3d cluster list
+NAME   SERVERS   AGENTS   LOADBALANCER
+lab2   1/1       2/2      true
+
+$ kubectl cluster-info
+Kubernetes control plane is running at https://127.0.0.1:6552
+CoreDNS is running at https://127.0.0.1:6552/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+Metrics-server is running at https://127.0.0.1:6552/api/v1/namespaces/kube-system/services/https:metrics-server:https/proxy
+
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.
+
+$ kubectl get nodes -o wide | cut -c1-118
+NAME                STATUS   ROLES           AGE   VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE           KERNE
+k3d-lab2-agent-0    Ready    <none>          76s   v1.35.5+k3s1   172.22.0.5    <none>        K3s v1.35.5+k3s1   6.6.8
+k3d-lab2-agent-1    Ready    <none>          76s   v1.35.5+k3s1   172.22.0.4    <none>        K3s v1.35.5+k3s1   6.6.8
+k3d-lab2-server-0   Ready    control-plane   79s   v1.35.5+k3s1   172.22.0.3    <none>        K3s v1.35.5+k3s1   6.6.8
+
+$ kubectl get nodes --show-labels | grep -o 'lab2/storage=local' | head -1; kubectl get nodes -L lab2/storage
+lab2/storage=local
+NAME                STATUS   ROLES           AGE   VERSION        STORAGE
+k3d-lab2-agent-0    Ready    <none>          77s   v1.35.5+k3s1   local
+k3d-lab2-agent-1    Ready    <none>          77s   v1.35.5+k3s1   
+k3d-lab2-server-0   Ready    control-plane   80s   v1.35.5+k3s1   
+

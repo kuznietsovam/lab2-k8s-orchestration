@@ -1,0 +1,194 @@
+$ ./scripts/05-compose.sh
+
+==> docker compose up (build + run 4 services)
+$ docker compose up -d --build
+ Image lab2/notes-backend:1.0 Building 
+ Image lab2/notes-frontend:1.0 Building 
+ Image lab2/notes-logtail:1.0 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.64kB 0.0s done
+#1 DONE 0.0s
+
+#2 [log-collector internal] load build definition from Dockerfile
+#2 transferring dockerfile: 195B 0.0s done
+#2 DONE 0.0s
+
+#3 [backend internal] load build definition from Dockerfile
+#3 transferring dockerfile: 436B 0.0s done
+#3 DONE 0.0s
+
+#4 [frontend internal] load build definition from Dockerfile
+#4 transferring dockerfile: 234B done
+#4 DONE 0.1s
+
+#5 [frontend internal] load metadata for docker.io/library/nginx:1.27-alpine
+#5 DONE 0.0s
+
+#6 [frontend internal] load .dockerignore
+#6 transferring context: 2B done
+#6 DONE 0.0s
+
+#7 [frontend 1/3] FROM docker.io/library/nginx:1.27-alpine
+#7 DONE 0.0s
+
+#8 [frontend internal] load build context
+#8 transferring context: 73B done
+#8 DONE 0.0s
+
+#9 [backend internal] load metadata for docker.io/library/python:3.12-slim
+#9 ...
+
+#10 [frontend 2/3] COPY default.conf.template /etc/nginx/templates/default.conf.template
+#10 CACHED
+
+#11 [frontend 3/3] COPY index.html /usr/share/nginx/html/index.html
+#11 CACHED
+
+#12 [frontend] exporting to image
+#12 exporting layers done
+#12 writing image sha256:bc60fa05fa9ec43e38e9cd918153bc19de4574be48f0381ff3690a30cec7b947 0.0s done
+#12 naming to docker.io/lab2/notes-frontend:1.0 done
+#12 DONE 0.0s
+
+#13 [frontend] resolving provenance for metadata file
+#13 DONE 0.0s
+
+#9 [backend internal] load metadata for docker.io/library/python:3.12-slim
+#9 DONE 0.8s
+
+#14 [log-collector internal] load .dockerignore
+#14 transferring context: 2B done
+#14 DONE 0.0s
+
+#15 [backend 1/4] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#15 DONE 0.0s
+
+#16 [backend internal] load .dockerignore
+#16 transferring context: 2B done
+#16 DONE 0.0s
+
+#17 [log-collector internal] load build context
+#17 transferring context: 32B done
+#17 DONE 0.0s
+
+#18 [backend internal] load build context
+#18 transferring context: 63B done
+#18 DONE 0.0s
+
+#19 [log-collector 3/4] COPY logtail.py .
+#19 CACHED
+
+#20 [log-collector 4/4] RUN useradd -u 10001 -m app
+#20 CACHED
+
+#21 [backend 4/6] RUN pip install -r requirements.txt
+#21 CACHED
+
+#22 [backend 5/6] COPY app.py .
+#22 CACHED
+
+#23 [backend 3/6] COPY requirements.txt .
+#23 CACHED
+
+#24 [backend 2/4] WORKDIR /srv
+#24 CACHED
+
+#25 [backend 6/6] RUN useradd -u 10001 -m app && mkdir -p /var/log/app && chown app /var/log/app
+#25 CACHED
+
+#26 [log-collector] exporting to image
+#26 exporting layers done
+#26 writing image sha256:ec5bb518aee01ed3f90def8db98cdca85a002a243d3fce99072468b02b99c20e done
+#26 naming to docker.io/lab2/notes-logtail:1.0 0.0s done
+#26 DONE 0.0s
+
+#27 [backend] exporting to image
+#27 exporting layers done
+#27 writing image sha256:1bea324ee9ab96607ef8b36e9dc40e01a1ca79119a22658315d85906b7d44286 done
+#27 naming to docker.io/lab2/notes-backend:1.0 done
+#27 DONE 0.0s
+
+#28 [log-collector] resolving provenance for metadata file
+#28 DONE 0.0s
+
+#29 [backend] resolving provenance for metadata file
+#29 DONE 0.0s
+ Image lab2/notes-backend:1.0 Built 
+ Image lab2/notes-frontend:1.0 Built 
+ Image lab2/notes-logtail:1.0 Built 
+ Network lab2-notes_default Creating 
+ Volume lab2-notes_logs Creating 
+ Volume lab2-notes_redis-data Creating 
+ Volume lab2-notes_redis-data Creating 
+ Network lab2-notes_default Creating 
+ Volume lab2-notes_logs Creating 
+ Volume lab2-notes_logs Created 
+ Volume lab2-notes_logs Created 
+ Volume lab2-notes_redis-data Created 
+ Volume lab2-notes_redis-data Created 
+ Network lab2-notes_default Created 
+ Network lab2-notes_default Created 
+ Container lab2-notes-log-collector-1 Creating 
+ Container lab2-notes-redis-1 Creating 
+ Container lab2-notes-redis-1 Created 
+ Container lab2-notes-backend-1 Creating 
+ Container lab2-notes-log-collector-1 Created 
+ Container lab2-notes-backend-1 Created 
+ Container lab2-notes-frontend-1 Creating 
+ Container lab2-notes-frontend-1 Created 
+ Container lab2-notes-redis-1 Starting 
+ Container lab2-notes-log-collector-1 Starting 
+ Container lab2-notes-redis-1 Started 
+ Container lab2-notes-backend-1 Starting 
+ Container lab2-notes-log-collector-1 Started 
+ Container lab2-notes-backend-1 Started 
+ Container lab2-notes-frontend-1 Starting 
+ Container lab2-notes-frontend-1 Started 
+
+==> Client -> server -> Redis through the nginx frontend
+$ curl -fsS http://127.0.0.1:18080/api/info
+{"hits":1,"node":"docker-desktop","pod":"compose-backend","redis":true,"title":"Notes \u2014 docker compose","version":"1.0.0"}
+
+$ curl -fsS -X POST -H Content-Type: application/json -d {"text":"hello from docker compose"} http://127.0.0.1:18080/api/notes
+{"ok":true}
+
+$ curl -fsS http://127.0.0.1:18080/api/notes
+{"notes":["hello from docker compose  (pod: compose-backend)"]}
+
+
+==> log-collector reads the log written by the backend (shared volume)
+$ curl -fsS http://127.0.0.1:18081/logs
+{"ts": "2026-12-12T20:13:57+0000", "pod": "compose-backend", "method": "GET", "path": "/api/info", "status": 200, "ms": 1.59}
+{"ts": "2026-12-12T20:13:57+0000", "pod": "compose-backend", "method": "POST", "path": "/api/notes", "status": 201, "ms": 0.8}
+{"ts": "2026-12-12T20:13:57+0000", "pod": "compose-backend", "method": "GET", "path": "/api/notes", "status": 200, "ms": 1.43}
+$ docker compose ps
+NAME                         IMAGE                     COMMAND                  SERVICE         CREATED         STATUS         PORTS
+lab2-notes-backend-1         lab2/notes-backend:1.0    "gunicorn -w 2 -b 0.…"   backend         4 seconds ago   Up 2 seconds   5000/tcp
+lab2-notes-frontend-1        lab2/notes-frontend:1.0   "/docker-entrypoint.…"   frontend        4 seconds ago   Up 2 seconds   0.0.0.0:18080->80/tcp, [::]:18080->80/tcp
+lab2-notes-log-collector-1   lab2/notes-logtail:1.0    "python logtail.py"      log-collector   4 seconds ago   Up 3 seconds   0.0.0.0:18081->8080/tcp, [::]:18081->8080/tcp
+lab2-notes-redis-1           redis:7-alpine            "docker-entrypoint.s…"   redis           4 seconds ago   Up 3 seconds   6379/tcp
+
+==> docker compose down -v
+$ docker compose down -v
+ Container lab2-notes-frontend-1 Stopping 
+ Container lab2-notes-log-collector-1 Stopping 
+ Container lab2-notes-frontend-1 Stopped 
+ Container lab2-notes-frontend-1 Removing 
+ Container lab2-notes-frontend-1 Removed 
+ Container lab2-notes-backend-1 Stopping 
+ Container lab2-notes-backend-1 Stopped 
+ Container lab2-notes-backend-1 Removing 
+ Container lab2-notes-backend-1 Removed 
+ Container lab2-notes-redis-1 Stopping 
+ Container lab2-notes-redis-1 Stopped 
+ Container lab2-notes-redis-1 Removing 
+ Container lab2-notes-redis-1 Removed 
+ Container lab2-notes-log-collector-1 Stopped 
+ Container lab2-notes-log-collector-1 Removing 
+ Container lab2-notes-log-collector-1 Removed 
+ Volume lab2-notes_redis-data Removing 
+ Volume lab2-notes_logs Removing 
+ Network lab2-notes_default Removing 
+ Volume lab2-notes_redis-data Removed 
+ Volume lab2-notes_logs Removed 
+ Network lab2-notes_default Removed 

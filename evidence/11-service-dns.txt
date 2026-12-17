@@ -1,0 +1,14 @@
+$ kubectl -n notes exec deploy/frontend -- wget -qO- http://backend:5000/api/info; echo
+{"hits":31,"node":"k3d-lab2-agent-0","pod":"backend-7997b6c96c-gn4kf","redis":true,"title":"Notes \u2014 Deployments + Services","version":"1.0.0"}
+
+
+$ kubectl -n notes exec deploy/frontend -- nslookup backend.notes.svc.cluster.local 2>&1 | tail -4
+
+Name:	backend.notes.svc.cluster.local
+Address: 10.43.34.107
+
+
+$ kubectl -n notes exec deploy/backend -- python -c "import socket;print('redis ->', socket.gethostbyname('redis'))"
+Defaulted container "backend" out of: backend, fix-log-dir (init)
+redis -> 10.43.240.18
+

@@ -1,0 +1,20 @@
+$ kubectl get pods -A --field-selector=status.phase=Running | cut -c1-120
+NAMESPACE     NAME                                      READY   STATUS    RESTARTS   AGE
+kube-system   coredns-8db54c48d-rcnn9                   1/1     Running   0          76s
+kube-system   local-path-provisioner-5d9d9885bc-pxr82   1/1     Running   0          76s
+kube-system   metrics-server-786d997795-2tn27           1/1     Running   0          76s
+kube-system   svclb-frontend-lb-6e8dddd5-5m5pb          1/1     Running   0          29s
+kube-system   svclb-frontend-lb-6e8dddd5-5tshn          1/1     Running   0          29s
+kube-system   svclb-frontend-lb-6e8dddd5-v78zq          1/1     Running   0          29s
+kube-system   svclb-traefik-09cadd79-2c6kw              2/2     Running   0          59s
+kube-system   svclb-traefik-09cadd79-4vmf6              2/2     Running   0          59s
+kube-system   svclb-traefik-09cadd79-jnp9h              2/2     Running   0          59s
+kube-system   traefik-9bcdbbd9-pkplx                    1/1     Running   0          59s
+notes-pod     notes                                     4/4     Running   0          38s
+notes         backend-7997b6c96c-bq44s                  1/1     Running   0          29s
+notes         backend-7997b6c96c-gn4kf                  1/1     Running   0          29s
+notes         frontend-7dd4647fd7-4gsn5                 1/1     Running   0          29s
+notes         frontend-7dd4647fd7-qzq4h                 1/1     Running   0          29s
+notes         logviewer-877c7747d-sgsdx                 1/1     Running   0          29s
+notes         redis-5bd65ff57c-4jjbz                    1/1     Running   0          12s
+

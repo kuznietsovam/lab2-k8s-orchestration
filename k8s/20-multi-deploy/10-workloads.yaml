@@ -1,0 +1,138 @@
+# ---------------------------------------------------------------------------
+# HIGH LEVEL (workloads): four independent Deployments = four different Pods
+#   redis      1 replica  - cache/data, persisted on PV (hostPath)
+#   backend    2 replicas - API; WRITES logs to hostPath /var/lab2/logs
+#   logviewer  1 replica  - OTHER Pod; READS the same hostPath directory
+#   frontend   2 replicas - nginx, proxies /api to Service "backend"
+# ---------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: notes
+  labels: {app: redis}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}           # RWO volume: never two Pods at once
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis, tier: data}}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--requirepass", "$(REDIS_PASSWORD)", "--appendonly", "yes", "--dir", "/data"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: redis-credentials, key: REDIS_PASSWORD}}
+          ports: [{containerPort: 6379}]
+          volumeMounts: [{name: data, mountPath: /data}]
+          readinessProbe: {tcpSocket: {port: 6379}, periodSeconds: 5}
+          resources:
+            requests: {cpu: 20m, memory: 16Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: redis-data}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: notes
+  labels: {app: backend}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: backend}}
+  template:
+    metadata: {labels: {app: backend, tier: api}}
+    spec:
+      nodeSelector: {lab2/storage: local}      # same node as the hostPath consumer
+      initContainers:
+        - name: fix-log-dir                    # hostPath dirs are created as root
+          image: lab2/notes-backend:1.0
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "chmod 0777 /var/log/app"]
+          securityContext: {runAsUser: 0}
+          volumeMounts: [{name: hostlogs, mountPath: /var/log/app}]
+      containers:
+        - name: backend
+          image: lab2/notes-backend:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: redis-credentials, key: REDIS_PASSWORD}}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          envFrom: [{configMapRef: {name: notes-config}}]
+          ports: [{containerPort: 5000}]
+          volumeMounts: [{name: hostlogs, mountPath: /var/log/app}]
+          readinessProbe: {httpGet: {path: /api/ready, port: 5000}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /api/health, port: 5000}, initialDelaySeconds: 5, periodSeconds: 10}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 128Mi}
+      volumes:
+        - name: hostlogs
+          hostPath: {path: /var/lab2/logs, type: DirectoryOrCreate}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logviewer
+  namespace: notes
+  labels: {app: logviewer}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: logviewer}}
+  template:
+    metadata: {labels: {app: logviewer, tier: ops}}
+    spec:
+      nodeSelector: {lab2/storage: local}      # MUST be the node of the backend Pods
+      containers:
+        - name: logviewer
+          image: lab2/notes-logtail:1.0
+          imagePullPolicy: IfNotPresent
+          env: [{name: SOURCE_NAME, value: "logviewer"}]
+          ports: [{containerPort: 8080}]
+          volumeMounts:
+            - {name: hostlogs, mountPath: /var/log/app, readOnly: true}
+          readinessProbe: {httpGet: {path: /health, port: 8080}, periodSeconds: 5}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 48Mi}
+      volumes:
+        - name: hostlogs
+          hostPath: {path: /var/lab2/logs, type: DirectoryOrCreate}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: notes
+  labels: {app: frontend}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend, tier: web}}
+    spec:
+      topologySpreadConstraints:               # spread replicas over nodes
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app: frontend}}
+      containers:
+        - name: frontend
+          image: lab2/notes-frontend:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: BACKEND_HOST, value: "backend"}    # cluster DNS -> ClusterIP Service
+            - {name: BACKEND_PORT, value: "5000"}
+          ports: [{containerPort: 80}]
+          readinessProbe: {httpGet: {path: /healthz, port: 80}, periodSeconds: 5}
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}

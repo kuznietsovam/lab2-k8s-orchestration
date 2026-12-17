@@ -1,0 +1,103 @@
+Транскрипт проходження туторіалу "Learn Kubernetes using the Developer Sandbox" (Red Hat Developer Sandbox, OpenShift)
+Середовище: Developer Sandbox, проєкт (namespace) kuznietsovam-dev, кластер console-openshift-console.apps.rm3.7wse.p1.openshiftapps.com
+Інструмент: вбудований у консоль OpenShift "Web Terminal" (kubectl v1.35.2, уже автентифікований; токен/пароль НЕ вводились і не показувались).
+Дата кластера: 2026-12-12 (UTC).
+Усі команди виконувались у веб-терміналі; виводи нижче -- переказ того, що видно на скріншотах.
+
+[01] Сторінка туторіалу: https://developers.redhat.com/developer-sandbox/activities/learn-kubernetes-using-red-hat-developer-sandbox-openshift
+     (перенаправляє на learn-kubernetes-using-developer-sandbox; 5 ресурсів: Overview, Set up, Back-end, Front-end, MariaDB)
+[02] sandbox.redhat.com -- користувач уже авторизований ("Welcome, Мирослава", free trial 30 днів). Каталог: OpenShift -> "Try it".
+[03] Відкрилась консоль OpenShift, проєкт kuznietsovam-dev (Active). Відкрито Web Terminal (Start).
+
+=== Етап 1. Підготовка середовища ===
+$ kubectl version --client            -> Client Version: v1.35.2, Kustomize v5.7.1
+$ kubectl get ns                      -> Forbidden (немає прав cluster-scope; нормально для Sandbox)
+$ kubectl config current-context      -> kuznietsovam-context
+$ oc project -q                       -> kuznietsovam-dev
+$ kubectl get pods -l sandbox=learn-kubernetes -> No resources found (простір чистий для туторіалу)
+$ git clone https://github.com/redhat-developer-demos/quotesweb.git
+$ git clone https://github.com/redhat-developer-demos/quotemysql.git
+$ git clone https://github.com/redhat-developer-demos/qotd-python.git
+$ ls                                  -> qotd-python  quotemysql  quotesweb       [скрін 04]
+Відхилення від тексту туторіалу: замість ручного налаштування kubeconfig з токеном (kubectl config set-credentials --token=...)
+використано Web Terminal консолі, який уже автентифікований під акаунтом студентки, тому токен не потрібен.
+
+=== Етап 2. Back-end quotes ===
+$ cd qotd-python/k8s && ls            -> deploymentconfig.yaml ingress.yaml quotes-deployment.yaml route.yaml service.yaml
+$ kubectl create -f quotes-deployment.yaml -> deployment.apps/quotes created
+$ kubectl create -f service.yaml           -> service/quotes created
+$ kubectl create -f route.yaml             -> route.route.openshift.io/quotes created       [скрін 05]
+$ kubectl get deploy,pods,svc,routes (відфільтровано grep) ->
+    deployment.apps/quotes 1/1; pod/quotes-5778c6874d-lgncc 1/1 Running;
+    service/quotes ClusterIP 172.30.242.77 10000/TCP,8443/TCP,8778/TCP;
+    route quotes -> quotes-kuznietsovam-dev.apps.rm3.7wse.p1.openshiftapps.com (port 10000-tcp)   [скрін 06, 07]
+$ curl .../        -> qotd
+$ curl .../version -> v1
+$ curl .../quotes/random -> JSON {author, hostname: quotes-5778c6874d-lgncc, id, quotation}
+
+=== Етап 3. Front-end quotesweb ===
+$ cd ~/quotesweb/k8s && ls            -> quotesweb-deployment.yaml quotesweb-route.yaml quotesweb-service.yaml
+$ kubectl create -f quotesweb-deployment.yaml -> deployment.apps/quotesweb created
+$ kubectl create -f quotesweb-service.yaml    -> service/quotesweb created
+$ kubectl create -f quotesweb-route.yaml      -> route.route.openshift.io/quotesweb created   [скрін 08, 09]
+Результат: deployment quotesweb 1/1, pod quotesweb-85bc558ff6-mw62w Running, service quotesweb 3000/TCP,
+route quotesweb-kuznietsovam-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+ПРОБЛЕМА: браузер (Chrome) автоматично перевів http:// на https://, а маршрути були без TLS -> "Application is not available" (HTTP 503).
+Діагностика: kubectl get endpoints (є endpoint-и), curl http://...route -> 200, curl https://...route -> 503 (route без tls).
+РІШЕННЯ (відхилення від туторіалу, лише у своєму проєкті):
+$ kubectl patch route quotes    --type=merge -p '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}'
+$ kubectl patch route quotesweb --type=merge -p '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}'
+-> обидва маршрути edge/Redirect; curl https://...quotesweb -> 200; curl https://...quotes/quotes/random -> JSON      [скрін 10]
+У браузері відкрито https://quotesweb-kuznietsovam-dev.apps.rm3.7wse.p1.openshiftapps.com/ ; у поле введено
+https://quotes-kuznietsovam-dev.apps.rm3.7wse.p1.openshiftapps.com/quotes/random (https замість http з тієї ж причини), натиснуто Start
+-> показується цитата та hostname пода quotes-5778c6874d-lgncc                                          [скрін 11]
+
+=== Етап 4. Масштабування back-end до 3 реплік ===
+$ kubectl get pods | grep quotes      -> quotes-5778c6874d-lgncc 1/1, quotesweb-85bc558ff6-mw62w 1/1
+$ kubectl scale deployments/quotes --replicas=3 -> deployment.apps/quotes scaled
+$ kubectl get deploy quotes           -> READY 3/3, UP-TO-DATE 3, AVAILABLE 3
+$ kubectl get pods -o wide            -> quotes-5778c6874d-{4xkvm,8wfmm,lgncc} Running на різних вузлах (10.131.16.74, 10.128.15.5, 10.129.19.10)   [скрін 12]
+У quotesweb hostname змінюється між подами: quotes-5778c6874d-4xkvm (скрін 13), quotes-5778c6874d-8wfmm (скрін 14).
+
+=== Етап 5. База даних MariaDB ===
+$ cd ~/quotemysql && ls
+$ kubectl create -f mysqlvolume.yaml     -> persistentvolumeclaim/mysqlvolume created
+$ kubectl create -f mysql-secret.yaml    -> secret/mysqlpassword created   (вміст секрету не виводився)
+$ kubectl create -f mysql-deployment.yaml-> deployment.apps/mysql created                        [скрін 15]
+$ kubectl get pvc mysqlvolume            -> Bound, pvc-a2691a77-..., 5Gi, RWO, gp3
+$ kubectl get secret mysqlpassword       -> Opaque, 1 key
+$ kubectl get deploy,pods                -> mysql 1/1; pod/mysql-79bd7ddf94-wblgh Running                [скрін 16]
+$ kubectl create -f mysql-service.yaml   -> service/mysql created  (ClusterIP 172.30.103.33, 3306/TCP, endpoint 10.128.9.224:3306)  [скрін 17]
+   Примітка: файл mysql-service.yaml є в репозиторії quotemysql, але в тексті туторіалу його створення явно не описано;
+   Service з ім'ям mysql потрібен, щоб backend v2 знайшов БД через DB_SERVICE_NAME=mysql.
+$ export PODNAME=$(kubectl get pods -o go-template ... | grep 'mysql')  -> mysql-79bd7ddf94-wblgh
+$ kubectl cp ./create_database_quotesdb.sql $PODNAME:/tmp/...; kubectl cp ./create_database.sh ...; kubectl exec deploy/mysql -- /bin/bash ./tmp/create_database.sh
+$ kubectl cp ./create_table_quotes.sql ...; kubectl cp ./create_tables.sh ...; kubectl exec deploy/mysql -- /bin/bash ./tmp/create_tables.sh
+$ kubectl cp ./populate_table_quotes_BASH.sql ...; kubectl cp ./quotes.csv ...; kubectl cp ./populate_tables_BASH.sh ...; kubectl exec deploy/mysql -- /bin/bash ./tmp/populate_tables_BASH.sh
+$ kubectl cp ./query_table_quotes.sql ...; kubectl cp ./query_table_quotes.sh ...; kubectl exec deploy/mysql -- /bin/bash ./tmp/query_table_quotes.sh
+-> таблиця quotes: 16 рядків (id 1..16: The Dude, Don Schenck, Sir Francis Bacon, Confucius ... Helen Keller)   [скрін 18]
+   (початок виводу -- повідомлення kubectl cp -- прокрутився за межі екрана; скрін показує результат SELECT)
+
+=== Етап 6. Оновлення back-end до v2 (rolling update) ===
+$ kubectl set env deployment/quotes DB_SERVICE_NAME=mysql -> deployment.apps/quotes env updated
+$ kubectl set image deploy quotes quotes=quay.io/donschenck/quotes:v2 -> deployment.apps/quotes image updated
+$ kubectl rollout status deploy/quotes   -> ... 'quotes' successfully rolled out (3 нові репліки: quotes-8b66f9746-{8r5cq,c8crv,rr87q})
+$ kubectl get deploy quotes -o jsonpath=image -> quay.io/donschenck/quotes:v2
+$ curl .../version      -> "2.0.0"
+$ curl .../quotes/random-> {"author":"Walt Disney","hostname":"quotes-8b66f9746-rr87q","id":"10","quotation":"The way to get started is to quit talking and begin doing."}   [скрін 19]
+   (цитата з БД; такої цитати у v1 немає)
+
+=== Етап 7. Самовідновлення (видалення пода MariaDB) ===
+$ kubectl delete pod $PODNAME  -> pod "mysql-79bd7ddf94-wblgh" deleted
+$ kubectl get pods | grep mysql-> mysql-79bd7ddf94-7sl6g 0/1 ContainerCreating (1s)               [скрін 20]
+$ kubectl rollout status deploy/mysql -> successfully rolled out
+$ kubectl get pods | grep mysql-> mysql-79bd7ddf94-7sl6g 1/1 Running
+$ kubectl get pvc mysqlvolume  -> Bound (той самий том)
+$ curl .../quotes | grep -c quotation -> 16  (дані збереглись завдяки PVC)
+$ curl .../quotes/random       -> JSON з БД                                                          [скрін 21]
+Front-end у браузері показує цитати з hostname v2-подів quotes-8b66f9746-*                           [скрін 22]
+Консоль OpenShift -> Deployments: mysql 1/1, quotes 3/3, quotesweb 1/1                              [скрін 23]
+
+Не виконувалось: очищення ("Remove": kubectl delete all -l sandbox=learn-kubernetes) -- ресурси залишено для звіту.
+Інші ресурси проєкту (sandbox-aap-*, Ansible Automation Platform) існували до початку і не змінювались.

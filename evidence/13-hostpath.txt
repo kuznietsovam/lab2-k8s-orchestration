@@ -1,0 +1,30 @@
+$ kubectl -n notes get pods -l 'app in (backend,logviewer)' -o wide | cut -c1-130
+NAME                        READY   STATUS    RESTARTS   AGE   IP          NODE               NOMINATED NODE   READINESS GATES
+backend-7997b6c96c-bq44s    1/1     Running   0          34s   10.42.0.7   k3d-lab2-agent-0   <none>           <none>
+backend-7997b6c96c-gn4kf    1/1     Running   0          34s   10.42.0.8   k3d-lab2-agent-0   <none>           <none>
+logviewer-877c7747d-sgsdx   1/1     Running   0          34s   10.42.0.9   k3d-lab2-agent-0   <none>           <none>
+
+$ kubectl -n notes get deploy backend -o jsonpath='{.spec.template.spec.volumes}'; echo
+[{"hostPath":{"path":"/var/lab2/logs","type":"DirectoryOrCreate"},"name":"hostlogs"}]
+
+$ kubectl -n notes exec deploy/backend -- ls -l /var/log/app
+Defaulted container "backend" out of: backend, fix-log-dir (init)
+total 8
+-rw-r--r-- 1 app app 7979 Dec 12 20:15 access.log
+
+$ kubectl -n notes exec deploy/logviewer -- ls -l /var/log/app
+total 8
+-rw-r--r-- 1 app app 7979 Dec 12 20:15 access.log
+
+$ docker exec k3d-lab2-agent-0 ls -l /var/lab2/logs
+total 8
+-rw-r--r-- 1 10001 10001 7979 Dec 12 20:15 access.log
+
+$ curl -s -H 'Host: logs.localhost' http://127.0.0.1:8088/stats; echo
+{"source": "logviewer", "log_file": "/var/log/app/access.log", "total": 59, "by_status": {"200": 58, "201": 1}, "by_pod": {"backend-7997b6c96c-gn4kf": 31, "backend-7997b6c96c-bq44s": 28}}
+
+$ kubectl -n notes logs deploy/logviewer --tail=3
+[logviewer] {"ts": "2026-12-12T20:15:42+0000", "pod": "backend-7997b6c96c-bq44s", "method": "GET", "path": "/api/info", "status": 200, "ms": 0.71}
+[logviewer] {"ts": "2026-12-12T20:15:42+0000", "pod": "backend-7997b6c96c-bq44s", "method": "GET", "path": "/api/info", "status": 200, "ms": 0.3}
+[logviewer] {"ts": "2026-12-12T20:15:42+0000", "pod": "backend-7997b6c96c-gn4kf", "method": "GET", "path": "/api/info", "status": 200, "ms": 0.35}
+

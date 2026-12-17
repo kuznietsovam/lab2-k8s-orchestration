@@ -1,0 +1,103 @@
+name: lab2-k8s-orchestration
+
+# CI/CD for Lab 2: the SAME script the student runs locally (scripts/run-all.sh)
+# builds the images, creates a k3d (k3s-in-Docker) cluster on the runner, deploys everything
+# and runs the smoke tests. On main the verified images are published to GHCR (delivery).
+on:
+  push:
+    paths: ["lab2-k8s-orchestration/**", ".github/workflows/lab2-ci.yml"]
+  pull_request:
+    paths: ["lab2-k8s-orchestration/**", ".github/workflows/lab2-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  K3D_VERSION: v5.9.0
+  KUBECONFORM_VERSION: v0.6.7
+
+defaults:
+  run:
+    working-directory: lab2-k8s-orchestration
+    shell: bash
+
+jobs:
+  validate:
+    name: Static checks (shellcheck, kubeconform, compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning -e SC1091,SC2155,SC2015,SC2016,SC2086 scripts/*.sh
+      - name: kubeconform (Kubernetes manifests)
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz
+          ./kubeconform -strict -summary k8s/10-single-pod k8s/20-multi-deploy
+      - name: docker compose config
+        run: docker compose config -q
+
+  deploy-and-test:
+    name: Deploy to k3d and run smoke tests
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Environment (docker group access for a non-root user)
+        run: bash scripts/00-prereqs.sh || true
+
+      - name: Install k3d
+        run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG="$K3D_VERSION" bash
+
+      - name: Run the launch script (cluster + medium + high + smoke tests)
+        run: ./scripts/run-all.sh --no-info 2>&1 | tee run-all.log
+
+      - name: Cluster report (pods, deployments, replicasets, services, top)
+        run: ./scripts/50-info.sh 2>&1 | tee info.log
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          export KUBECONFIG="$PWD/.kube/lab2.yaml"
+          kubectl get pods -A -o wide || true
+          kubectl -n notes describe pods || true
+          kubectl -n notes-pod describe pod notes || true
+          kubectl -n notes logs -l app=backend --tail=50 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab2-logs
+          path: |
+            lab2-k8s-orchestration/run-all.log
+            lab2-k8s-orchestration/info.log
+
+      - name: Teardown
+        if: always()
+        run: ./scripts/teardown.sh
+
+  publish-images:
+    name: Publish verified images to GHCR (delivery)
+    needs: deploy-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        run: |
+          OWNER="$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')"
+          for d in backend frontend logtail; do
+            img="ghcr.io/${OWNER}/lab2-notes-${d}"
+            docker build -t "${img}:1.0" -t "${img}:${GITHUB_SHA::7}" "app/${d}"
+            docker push --all-tags "${img}"
+          done

@@ -1,0 +1,26 @@
+$ kubectl get configmap,secret -n notes
+NAME                         DATA   AGE
+configmap/kube-root-ca.crt   1      33s
+configmap/notes-config       4      33s
+
+NAME                       TYPE     DATA   AGE
+secret/redis-credentials   Opaque   1      33s
+
+$ kubectl get configmap notes-config -n notes -o yaml | sed -n '/^data:/,/^kind:/p'
+data:
+  APP_TITLE: Notes — Deployments + Services
+  APP_VERSION: 1.0.0
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+kind: ConfigMap
+
+$ kubectl get pv,pvc -A | cut -c1-140
+NAME                             CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM              STORAGECLASS    VOLUMEATTRIBUTESCLAS
+persistentvolume/redis-data-pv   1Gi        RWO            Retain           Bound    notes/redis-data   lab2-hostpath   <unset>             
+
+NAMESPACE   NAME                               STATUS   VOLUME          CAPACITY   ACCESS MODES   STORAGECLASS    VOLUMEATTRIBUTESCLASS   AG
+notes       persistentvolumeclaim/redis-data   Bound    redis-data-pv   1Gi        RWO            lab2-hostpath   <unset>                 32
+
+$ kubectl -n notes get secret redis-credentials -o jsonpath='{.data.REDIS_PASSWORD}' | sed 's/./*/g'; echo '   (value stored base64-encoded, hidden here)'
+********************   (value stored base64-encoded, hidden here)
+

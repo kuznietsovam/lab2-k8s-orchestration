@@ -1,0 +1,19 @@
+$ kubectl -n notes-pod get pod notes -o wide
+NAME    READY   STATUS    RESTARTS   AGE   IP          NODE               NOMINATED NODE   READINESS GATES
+notes   4/4     Running   0          36s   10.42.0.5   k3d-lab2-agent-0   <none>           <none>
+
+$ kubectl -n notes-pod get pod notes -o jsonpath='{range .spec.containers[*]}{.name}{"\t"}{.image}{"\n"}{end}'
+redis	redis:7-alpine
+backend	lab2/notes-backend:1.0
+frontend	lab2/notes-frontend:1.0
+log-collector	lab2/notes-logtail:1.0
+
+$ kubectl -n notes-pod get pod notes -o jsonpath='{.spec.volumes[?(@.name=="logs")]}'; echo
+{"emptyDir":{},"name":"logs"}
+
+$ kubectl -n notes-pod get pod notes -o jsonpath='{range .spec.containers[*]}{.name}{" mounts: "}{range .volumeMounts[?(@.name=="logs")]}{.mountPath}{" readOnly="}{.readOnly}{end}{"\n"}{end}'
+redis mounts: 
+backend mounts: /var/log/app readOnly=
+frontend mounts: 
+log-collector mounts: /var/log/app readOnly=true
+

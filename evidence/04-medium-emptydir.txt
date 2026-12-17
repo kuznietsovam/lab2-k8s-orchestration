@@ -1,0 +1,22 @@
+$ kubectl -n notes-pod exec notes -c backend -- ls -l /var/log/app
+total 4
+-rw-r--r-- 1 app app 1169 Dec 12 20:15 access.log
+
+$ kubectl -n notes-pod exec notes -c backend -- tail -n 3 /var/log/app/access.log
+{"ts": "2026-12-12T20:15:26+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.29}
+{"ts": "2026-12-12T20:15:31+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.24}
+{"ts": "2026-12-12T20:15:36+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.38}
+
+$ kubectl -n notes-pod logs notes -c log-collector --tail=4
+[log-collector] {"ts": "2026-12-12T20:15:21+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.26}
+[log-collector] {"ts": "2026-12-12T20:15:26+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.29}
+[log-collector] {"ts": "2026-12-12T20:15:31+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.24}
+[log-collector] {"ts": "2026-12-12T20:15:36+0000", "pod": "notes", "method": "GET", "path": "/api/ready", "status": 200, "ms": 0.38}
+
+$ kubectl -n notes-pod exec notes -c log-collector -- sh -c 'echo test >> /var/log/app/access.log'
+sh: 1: cannot create /var/log/app/access.log: Read-only file system
+command terminated with exit code 2
+
+$ curl -s -H 'Host: pod-logs.localhost' http://127.0.0.1:8088/stats; echo
+{"source": "log-collector", "log_file": "/var/log/app/access.log", "total": 10, "by_status": {"200": 9, "201": 1}, "by_pod": {"notes": 10}}
+

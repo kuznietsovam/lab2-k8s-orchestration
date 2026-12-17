@@ -1,0 +1,23 @@
+$ kubectl get svc -n notes
+NAME                TYPE           CLUSTER-IP      EXTERNAL-IP                        PORT(S)          AGE
+backend             ClusterIP      10.43.34.107    <none>                             5000/TCP         30s
+frontend            ClusterIP      10.43.102.109   <none>                             80/TCP           30s
+frontend-lb         LoadBalancer   10.43.134.175   172.22.0.3,172.22.0.4,172.22.0.5   8081:32684/TCP   30s
+frontend-nodeport   NodePort       10.43.40.91     <none>                             80:30080/TCP     30s
+logviewer           ClusterIP      10.43.151.145   <none>                             8080/TCP         30s
+redis               ClusterIP      10.43.240.18    <none>                             6379/TCP         30s
+
+$ kubectl get ingress -n notes
+NAME    CLASS     HOSTS                            ADDRESS                            PORTS   AGE
+notes   traefik   notes.localhost,logs.localhost   172.22.0.3,172.22.0.4,172.22.0.5   80      30s
+
+$ kubectl get endpoints -n notes
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                ENDPOINTS                       AGE
+backend             10.42.0.7:5000,10.42.0.8:5000   31s
+frontend            10.42.1.4:80,10.42.2.6:80       31s
+frontend-lb         10.42.1.4:80,10.42.2.6:80       31s
+frontend-nodeport   10.42.1.4:80,10.42.2.6:80       31s
+logviewer           10.42.0.9:8080                  31s
+redis               10.42.0.11:6379                 31s
+

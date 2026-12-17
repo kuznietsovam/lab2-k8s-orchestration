@@ -1,0 +1,27 @@
+$ kubectl top nodes
+NAME                CPU(cores)   CPU%   MEMORY(bytes)   MEMORY%   
+k3d-lab2-agent-0    145m         0%     498Mi           3%        
+k3d-lab2-agent-1    41m          0%     223Mi           1%        
+k3d-lab2-server-0   134m         0%     675Mi           4%        
+
+$ kubectl top pods -A --containers | grep -E 'NAMESPACE|notes'
+NAMESPACE     POD                                       NAME                     CPU(cores)   MEMORY(bytes)   
+notes         backend-7997b6c96c-gn4kf                  backend                  1m           57Mi            
+notes         frontend-7dd4647fd7-4gsn5                 frontend                 2m           18Mi            
+notes         logviewer-877c7747d-sgsdx                 logviewer                1m           14Mi            
+notes-pod     notes                                     backend                  2m           57Mi            
+notes-pod     notes                                     frontend                 1m           17Mi            
+notes-pod     notes                                     log-collector            1m           14Mi            
+notes-pod     notes                                     redis                    3m           3Mi             
+
+$ kubectl -n notes get pods -o custom-columns='POD:.metadata.name,CPU_REQ:.spec.containers[*].resources.requests.cpu,MEM_REQ:.spec.containers[*].resources.requests.memory,CPU_LIM:.spec.containers[*].resources.limits.cpu,MEM_LIM:.spec.containers[*].resources.limits.memory'
+POD                         CPU_REQ   MEM_REQ   CPU_LIM   MEM_LIM
+backend-7997b6c96c-2qdv4    50m       64Mi      300m      128Mi
+backend-7997b6c96c-gn4kf    50m       64Mi      300m      128Mi
+frontend-7dd4647fd7-4gsn5   10m       8Mi       100m      32Mi
+frontend-7dd4647fd7-k8bcx   10m       8Mi       100m      32Mi
+frontend-7dd4647fd7-qzq4h   10m       8Mi       100m      32Mi
+frontend-7dd4647fd7-zr2zc   10m       8Mi       100m      32Mi
+logviewer-877c7747d-sgsdx   10m       16Mi      100m      48Mi
+redis-5bd65ff57c-7x9zc      20m       16Mi      200m      64Mi
+

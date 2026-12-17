@@ -1,0 +1,26 @@
+$ kubectl -n notes exec deploy/backend -- python -c "import redis,os;r=redis.Redis(host='redis',password=os.environ['REDIS_PASSWORD'],decode_responses=True);r.lpush('notes','kept on PV before delete');print('stored:',r.lrange('notes',0,0))"
+Defaulted container "backend" out of: backend, fix-log-dir (init)
+stored: ['kept on PV before delete']
+
+$ sleep 2; docker exec k3d-lab2-agent-0 ls -l /var/lab2/redis /var/lab2/redis/appendonlydir
+/var/lab2/redis:
+total 8
+drwx------ 2 999 1000 4096 Dec 12 20:15 appendonlydir
+-rw------- 1 999 1000  175 Dec 12 20:15 dump.rdb
+
+/var/lab2/redis/appendonlydir:
+total 12
+-rw------- 1 999 1000   89 Dec 12 20:15 appendonly.aof.1.base.rdb
+-rw------- 1 999 1000 1510 Dec 12 20:15 appendonly.aof.1.incr.aof
+-rw------- 1 999 1000   88 Dec 12 20:15 appendonly.aof.manifest
+
+$ kubectl -n notes delete pod -l app=redis --wait=true
+pod "redis-5bd65ff57c-4jjbz" deleted
+
+$ kubectl -n notes rollout status deploy/redis --timeout=120s
+deployment "redis" successfully rolled out
+
+$ sleep 3; kubectl -n notes exec deploy/backend -- python -c "import redis,os;r=redis.Redis(host='redis',password=os.environ['REDIS_PASSWORD'],decode_responses=True);print('after restart:',r.lrange('notes',0,1))"
+Defaulted container "backend" out of: backend, fix-log-dir (init)
+after restart: ['kept on PV before delete', 'survive-redis-restart  (pod: backend-7997b6c96c-bq44s)']
+

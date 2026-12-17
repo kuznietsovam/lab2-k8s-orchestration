@@ -1,0 +1,23 @@
+$ kubectl get deployments -n notes
+NAME        READY   UP-TO-DATE   AVAILABLE   AGE
+backend     2/2     2            2           30s
+frontend    2/2     2            2           30s
+logviewer   1/1     1            1           30s
+redis       1/1     1            1           31s
+
+$ kubectl get replicasets -n notes
+NAME                  DESIRED   CURRENT   READY   AGE
+backend-7997b6c96c    2         2         2       30s
+frontend-7dd4647fd7   2         2         2       30s
+logviewer-877c7747d   1         1         1       30s
+redis-5bd65ff57c      1         1         1       31s
+
+$ kubectl get pods -n notes -o wide | cut -c1-135
+NAME                        READY   STATUS    RESTARTS   AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+backend-7997b6c96c-bq44s    1/1     Running   0          30s   10.42.0.7    k3d-lab2-agent-0    <none>           <none>
+backend-7997b6c96c-gn4kf    1/1     Running   0          30s   10.42.0.8    k3d-lab2-agent-0    <none>           <none>
+frontend-7dd4647fd7-4gsn5   1/1     Running   0          30s   10.42.2.6    k3d-lab2-server-0   <none>           <none>
+frontend-7dd4647fd7-qzq4h   1/1     Running   0          30s   10.42.1.4    k3d-lab2-agent-1    <none>           <none>
+logviewer-877c7747d-sgsdx   1/1     Running   0          30s   10.42.0.9    k3d-lab2-agent-0    <none>           <none>
+redis-5bd65ff57c-4jjbz      1/1     Running   0          13s   10.42.0.11   k3d-lab2-agent-0    <none>           <none>
+
